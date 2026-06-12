@@ -77,15 +77,15 @@ function(compile_library PATH)
 
 endfunction()
 
-function(setup_glew_glfw)
+function(setup_glew_glfw GLFW_LIB_PATH GLFW_INCLUDE_DIRECTORY GLEW_LIB_PATH GLEW_INCLUDE_DIRECTORY)
 
     set(BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}")
 
+    set(GLFW_BUILD_DIRECTORY "${BUILD_DIR}/glfw/")
+    set(GLFW_CMAKE_LIST_PATH "${BUILD_DIR}/glfw/")
+
     if (NOT (EXISTS "${BUILD_DIR}/glfw"))
         clone_git_repo("https://github.com/glfw/glfw" "GLFW")
-        
-        set(GLFW_BUILD_DIRECTORY "${BUILD_DIR}/glfw/")
-        set(GLFW_CMAKE_LIST_PATH "${BUILD_DIR}/glfw/")
 
         file(MAKE_DIRECTORY ${GLFW_BUILD_DIRECTORY})
 
@@ -97,6 +97,9 @@ function(setup_glew_glfw)
     set(GLEW_FILE "glew-2.3.1")
     set(GLEW_FILE_EXTENSION ".zip")
 
+    set(GLEW_BUILD_DIRECTORY "${BUILD_DIR}/glew_build/")
+    set(GLEW_CMAKE_LIST_PATH "${BUILD_DIR}/${GLEW_FILE}/build/cmake")
+
     if (NOT (EXISTS "${BUILD_DIR}/${GLEW_FILE}"))
         download_file_from("https://github.com/nigels-com/glew/releases/download/glew-2.3.1/${GLEW_FILE}${GLEW_FILE_EXTENSION}")
 
@@ -106,9 +109,6 @@ function(setup_glew_glfw)
             DESTINATION "${CMAKE_CURRENT_BINARY_DIR}/"
         ) 
 
-        set(GLEW_BUILD_DIRECTORY "${BUILD_DIR}/glew_build/")
-        set(GLEW_CMAKE_LIST_PATH "${BUILD_DIR}/${GLEW_FILE}/build/cmake")
-
         file(MAKE_DIRECTORY ${GLEW_BUILD_DIRECTORY})
 
         build_other_cmake(${GLEW_CMAKE_LIST_PATH} ${GLEW_BUILD_DIRECTORY})
@@ -116,6 +116,12 @@ function(setup_glew_glfw)
 
     endif()
     
+
+    set(${GLFW_LIB_PATH} "${GLFW_BUILD_DIRECTORY}/src/libglfw3.a" PARENT_SCOPE)
+    set(${GLEW_INCLUDE_DIRECTORY} "${BUILD_DIR}/${GLEW_FILE}/include/" PARENT_SCOPE)
+
+    set(${GLFW_INCLUDE_DIRECTORY} "${GLFW_BUILD_DIRECTORY}/include/" PARENT_SCOPE)
+    set(${GLEW_LIB_PATH} "${GLEW_BUILD_DIRECTORY}/lib/libGLEW.a" PARENT_SCOPE)
 
 endfunction()
 
@@ -130,4 +136,19 @@ add_executable(
     entry.cpp
 )
 
-setup_glew_glfw()
+setup_glew_glfw(GLFW_LIB_PATH GLFW_INCLUDE_PATH GLEW_LIB_PATH GLEW_INCLUDE_PATH)
+
+message("GLFW library at ${GLFW_LIB_PATH}")
+message("GLFW include at ${GLFW_INCLUDE_PATH}")
+
+message("GLEW library at ${GLEW_LIB_PATH}")
+message("GLEW include at ${GLEW_INCLUDE_PATH}")
+
+target_include_directories(test PUBLIC ${GLFW_INCLUDE_PATH} ${GLEW_INCLUDE_PATH})
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_link_libraries(test PRIVATE ${GLEW_LIB_PATH} ${GLFW_LIB_PATH} GL X11 dl)
+elseif(WIN32)
+    target_link_libraries(test PRIVATE ${GLEW_LIB_PATH} ${GLFW_LIB_PATH} opengl32.lib)
+endif()
+
