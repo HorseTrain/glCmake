@@ -31,7 +31,7 @@ function(download_file_from URL)
 
     set(DIR "${CMAKE_CURRENT_BINARY_DIR}")
 
-    message("Downloading file from ${URL}")
+    message("Downloading file from ${URL}...")
 
     execute_process(
         COMMAND curl -LO ${URL}
@@ -45,6 +45,8 @@ endfunction()
 
 function(build_other_cmake CMAKE_PATH BUILD_PATH)
 
+    message("Building CMakeList from ${BUILD_PATH}...")
+
     execute_process(
         COMMAND cmake ${CMAKE_PATH}
         WORKING_DIRECTORY ${BUILD_PATH}
@@ -53,6 +55,67 @@ function(build_other_cmake CMAKE_PATH BUILD_PATH)
     )
 
     validate_execution(${RESULT_CODE} "Unable to build project in path \"${CMAKE_PATH}\" to path \"${BUILD_PATH}\" with error message \"${RESULT_MESSAGE}\"")
+
+    message("Finished building CMakeList from ${BUILD_PATH}.")
+
+endfunction()
+
+function(compile_library PATH)
+
+    message("Compiling from ${PATH}...")
+
+    execute_process(
+        COMMAND cmake --build .
+        WORKING_DIRECTORY ${PATH}
+        RESULT_VARIABLE RESULT_CODE 
+        OUTPUT_VARIABLE RESULT_MESSAGE
+    )
+    
+    validate_execution(${RESULT_CODE} "Unable to compile code at path \"${PATH}\" with result code \"${RESULT_CODE}\" and message \"${RESULT_MESSAGE}\".")
+
+    message("Finished compiling from ${PATH}.")
+
+endfunction()
+
+function(setup_glew_glfw)
+
+    set(BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}")
+
+    if (NOT (EXISTS "${BUILD_DIR}/glfw"))
+        clone_git_repo("https://github.com/glfw/glfw" "GLFW")
+        
+        set(GLFW_BUILD_DIRECTORY "${BUILD_DIR}/glfw/")
+        set(GLFW_CMAKE_LIST_PATH "${BUILD_DIR}/glfw/")
+
+        file(MAKE_DIRECTORY ${GLFW_BUILD_DIRECTORY})
+
+        build_other_cmake(${GLFW_CMAKE_LIST_PATH} ${GLFW_BUILD_DIRECTORY} )
+        compile_library(${GLFW_BUILD_DIRECTORY})
+
+    endif()
+
+    set(GLEW_FILE "glew-2.3.1")
+    set(GLEW_FILE_EXTENSION ".zip")
+
+    if (NOT (EXISTS "${BUILD_DIR}/${GLEW_FILE}"))
+        download_file_from("https://github.com/nigels-com/glew/releases/download/glew-2.3.1/${GLEW_FILE}${GLEW_FILE_EXTENSION}")
+
+        file(
+            ARCHIVE_EXTRACT
+            INPUT "${CMAKE_CURRENT_BINARY_DIR}/${GLEW_FILE}${GLEW_FILE_EXTENSION}"
+            DESTINATION "${CMAKE_CURRENT_BINARY_DIR}/"
+        ) 
+
+        set(GLEW_BUILD_DIRECTORY "${BUILD_DIR}/glew_build/")
+        set(GLEW_CMAKE_LIST_PATH "${BUILD_DIR}/${GLEW_FILE}/build/cmake")
+
+        file(MAKE_DIRECTORY ${GLEW_BUILD_DIRECTORY})
+
+        build_other_cmake(${GLEW_CMAKE_LIST_PATH} ${GLEW_BUILD_DIRECTORY})
+        compile_library(${GLEW_BUILD_DIRECTORY})
+
+    endif()
+    
 
 endfunction()
 
@@ -67,29 +130,4 @@ add_executable(
     entry.cpp
 )
 
-set(BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}")
-
-if (NOT (EXISTS "${BUILD_DIR}/glfw"))
-    clone_git_repo("https://github.com/glfw/glfw" "GLFW")
-endif()
-
-set(GLEW_FILE "glew-2.3.1")
-set(GLEW_FILE_EXTENSION ".zip")
-
-if (NOT (EXISTS "${BUILD_DIR}/${GLEW_FILE}"))
-    download_file_from("https://github.com/nigels-com/glew/releases/download/glew-2.3.1/${GLEW_FILE}${GLEW_FILE_EXTENSION}")
-
-    file(
-        ARCHIVE_EXTRACT
-        INPUT "${CMAKE_CURRENT_BINARY_DIR}/${GLEW_FILE}${GLEW_FILE_EXTENSION}"
-        DESTINATION "${CMAKE_CURRENT_BINARY_DIR}/"
-    ) 
-
-    set(GLEW_BUILD_DIRECTORY "${BUILD_DIR}/glew/.build")
-    set(GLEW_CMAKE_LIST_PATH "${BUILD_DIR}/${GLEW_FILE}/build/cmake")
-
-    file(MAKE_DIRECTORY ${GLEW_BUILD_DIRECTORY})
-
-    build_other_cmake(${GLEW_CMAKE_LIST_PATH} ${GLEW_BUILD_DIRECTORY} )
-
-endif()
+setup_glew_glfw()
