@@ -180,8 +180,6 @@ function(include_opengl_libraries WORKING_PROJECT)
 
 endfunction()
 
-# https://github.com/g-truc/glm
-
 project(
   test
   VERSION 1.0
